@@ -6,6 +6,7 @@
 #include "usart.h"
 #include "timer.h"
 #include "util.h"
+#include "test_onewire.h"
 
 
 int main(void)
@@ -14,10 +15,10 @@ int main(void)
 	GPIO_Init();
 	USART2_Init();
 	SYSTICK_Init();
+	DWT_Init();				// necessaire pour DWT_Delay (bus One-Wire)
+
+	TEST_OneWireReset();	// etape 2 : validation du bus One-Wire
 
 	while(1){
-		SYSTICK_Delay(1000);
-		GPIOA->ODR ^= 1<<5;
-		printf("Hello\r\n");
 	}
 }

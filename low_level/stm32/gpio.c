@@ -31,3 +31,21 @@ uint16_t GPIO_ReadPin(GPIO_TypeDef* GPIO, uint16_t pin){
 	if((GPIO->IDR & (1 << pin)) !=0)	return 1;
 	else 								return 0;
 }
+
+
+/* ---- Configuration generique d'une broche (utilisee par les bus) ---- */
+
+void GPIO_SetMode(GPIO_TypeDef* GPIO, uint16_t pin, uint8_t mode){
+	GPIO->MODER &= ~(BITMASK_2BITS << (pin * 2));
+	GPIO->MODER |=  ((uint32_t)mode << (pin * 2));
+}
+
+void GPIO_SetOpenDrain(GPIO_TypeDef* GPIO, uint16_t pin, uint8_t openDrain){
+	if (openDrain)	GPIO->OTYPER |=  (1U << pin);		// open drain
+	else			GPIO->OTYPER &= ~(1U << pin);		// push-pull
+}
+
+void GPIO_SetPullUp(GPIO_TypeDef* GPIO, uint16_t pin){
+	GPIO->PUPDR &= ~(BITMASK_2BITS << (pin * 2));
+	GPIO->PUPDR |=  (1U << (pin * 2));					// pull-up interne
+}

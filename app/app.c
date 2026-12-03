@@ -2,11 +2,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "ds18b20.h"
+#include "pompe.h"
 #include "app.h"
 
-/* L'application n'utilise QUE la librairie du composant (ds18b20.h). */
+/* L'application n'utilise QUE les librairies des composants (ds18b20, pompe). */
 
 #define NB_SONDES	2
+#define PANNEAU		0			// sonde 1 = panneau solaire
+#define BALLON		1			// sonde 2 = ballon d'eau
+
+/* Regulation differentielle avec hysteresis */
+#define SEUIL_ON	5.0f		// ecart panneau - ballon pour demarrer la pompe
+#define SEUIL_OFF	2.0f		// ecart pour arreter la pompe
 
 static ONEWIRE_PINOUT bus = { GPIOA, 10 };		// bus One-Wire sur PA10 (D2)
 static uint8_t  rom[NB_SONDES][8];				// identifiants 64 bits des sondes
@@ -34,7 +41,7 @@ static void detecterSondes(void)
 	nbSondes = DS18B20_Scan(&bus, rom, NB_SONDES);
 
 	for (uint8_t i = 0; i < nbSondes; i++) {
-		printf("  Sonde %u : ", i + 1);
+		printf("  %s : ", (i == PANNEAU) ? "Panneau" : "Ballon ");
 		printRom(rom[i]);
 		printf("\r\n");
 		present[i] = 0;
@@ -42,19 +49,8 @@ static void detecterSondes(void)
 	printf("%u sonde(s) trouvee(s)\r\n\r\n", nbSondes);
 }
 
-
-void APP_Init(void)
+static void mesurer(void)
 {
-	ONEWIRE_Init(&bus);
-	printf("\r\n===== SolarTherm - Test 1 : detection et mesure =====\r\n");
-	detecterSondes();
-}
-
-void APP_Run(void)
-{
-	if (nbSondes < NB_SONDES)
-		detecterSondes();
-
 	DS18B20_StartConversionAll(&bus);				// les sondes mesurent en meme temps
 
 	for (uint8_t i = 0; i < nbSondes; i++) {
@@ -64,12 +60,49 @@ void APP_Run(void)
 		else if (st == DS18B20_ABSENT) { present[i] = 0; }
 		/* DS18B20_POWER_ON (85 degC) : mesure ignoree, on garde la precedente */
 	}
+}
 
-	for (uint8_t i = 0; i < nbSondes; i++) {
-		printf("Sonde %u : ", i + 1);
-		if (present[i]) { printTemp(temp[i]); printf(" C"); }
-		else            { printf("ABSENTE"); }
-		printf((i < nbSondes - 1) ? "   |   " : "\r\n");
+/* Pompe ON si ecart >= 5 degC, OFF si ecart < 2 degC, sinon on ne change rien */
+static void reguler(void)
+{
+	if (nbSondes < NB_SONDES || !present[PANNEAU] || !present[BALLON]) {
+		POMPE_Set(0);								// securite : sonde manquante
+		return;
 	}
-	if (nbSondes == 0) printf("Aucune sonde detectee\r\n");
+
+	float ecart = temp[PANNEAU] - temp[BALLON];
+	if (!POMPE_Get() && ecart >= SEUIL_ON)  POMPE_Set(1);
+	if ( POMPE_Get() && ecart <  SEUIL_OFF) POMPE_Set(0);
+}
+
+static void afficher(void)
+{
+	if (nbSondes < NB_SONDES || !present[PANNEAU] || !present[BALLON]) {
+		printf("Sonde absente (%u/2) - POMPE OFF\r\n", nbSondes);
+		return;
+	}
+	printf("Panneau ");  printTemp(temp[PANNEAU]);
+	printf(" C | Ballon ");  printTemp(temp[BALLON]);
+	printf(" C | Ecart ");   printTemp(temp[PANNEAU] - temp[BALLON]);
+	printf(" | POMPE %s\r\n", POMPE_Get() ? "ON" : "OFF");
+}
+
+
+void APP_Init(void)
+{
+	DS18B20_Init(&bus);
+	POMPE_Init();
+	printf("\r\n===== SolarTherm - regulateur de chauffe-eau solaire =====\r\n");
+	printf("Pompe ON si ecart >= 5 C, OFF si ecart < 2 C\r\n");
+	detecterSondes();
+}
+
+void APP_Run(void)
+{
+	if (nbSondes < NB_SONDES)
+		detecterSondes();
+
+	mesurer();
+	reguler();
+	afficher();
 }

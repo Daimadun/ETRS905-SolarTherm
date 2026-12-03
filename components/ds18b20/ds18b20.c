@@ -22,6 +22,12 @@ static float rawToCelsius(const uint8_t sp[9])
 }
 
 
+void DS18B20_Init(ONEWIRE_PINOUT* p)
+{
+	ONEWIRE_Init(p);
+}
+
+
 /* ===================== Un seul capteur (SKIP ROM) ===================== */
 
 uint8_t DS18B20_TestPresence(ONEWIRE_PINOUT* p)

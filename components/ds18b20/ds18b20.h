@@ -17,6 +17,8 @@ typedef enum {
 	DS18B20_POWER_ON		// 85 degC : valeur de demarrage, mesure non valide
 } DS18B20_Status;
 
+void	DS18B20_Init(ONEWIRE_PINOUT* oneWire_Pinout);		// configure le bus du capteur
+
 /* Un seul capteur sur le bus (fonctions du sujet, SKIP ROM) */
 uint8_t	DS18B20_TestPresence(ONEWIRE_PINOUT* oneWire_Pinout);
 float	DS18B20_GetTemperature(ONEWIRE_PINOUT* oneWire_Pinout);
